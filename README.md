@@ -32,8 +32,8 @@ Generate secrets with `node -e "console.log(require('crypto').randomBytes(32).to
 1. Create a Postgres database (Neon, Supabase, Railway…) and run `npm run db:migrate` against it.
 2. Import the repo into Vercel and set the variables from `.env.example`. `APP_URL` must be the deployed URL.
 3. Pick **one** scheduler:
-   - **GitHub Actions** (`.github/workflows/scheduler.yml`, included): free. Add repo secrets `APP_URL` and `CRON_SECRET`. GitHub may delay scheduled runs by a few minutes, which is fine for posting.
-   - **Vercel Cron**: needs a paid Vercel plan, because the free plan only allows crons that run once a day. Add a `vercel.json` at the project root (Vercel sends `Authorization: Bearer $CRON_SECRET` itself), and disable the GitHub workflow so jobs don't run twice:
+   - **Any external cron** (GitHub Actions, cron-job.org, a server's crontab): free. Have it call `$APP_URL/api/cron/all` every 10 minutes, `/api/cron/comments` every 3 hours and `/api/cron/autofill` daily, each with `Authorization: Bearer $CRON_SECRET`.
+   - **Vercel Cron**: needs a paid Vercel plan, because the free plan only allows crons that run once a day. Add a `vercel.json` at the project root (Vercel sends `Authorization: Bearer $CRON_SECRET` itself), and turn off any other scheduler so jobs don't run twice:
      ```json
      { "crons": [
          { "path": "/api/cron/all", "schedule": "*/10 * * * *" },
@@ -115,7 +115,7 @@ A carousel (LinkedIn "document post") either has an uploaded PDF or slide text (
 
 ## Security
 
-- Single admin password, signed HTTP-only session cookie (30 days), simple login throttling.
+- Single admin password, signed HTTP-only session cookie (30 days). Sign-in is throttled per address (`src/lib/throttle.ts`): 5 wrong tries in 15 minutes lock it for 5 minutes, answered with `429` and `Retry-After`.
 - Job endpoints accept either the admin session or `Authorization: Bearer CRON_SECRET`.
 - LinkedIn tokens are encrypted at rest and never sent to the browser.
 - OAuth uses a one-time `state` stored server-side.
